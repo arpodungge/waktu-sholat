@@ -1,235 +1,183 @@
-const St = imports.gi.St;
-const Main = imports.ui.main;
-const GObject = imports.gi.GObject;
-const Mainloop = imports.mainloop;
-const Clutter = imports.gi.Clutter;
-const PanelMenu = imports.ui.panelMenu;
-const PopupMenu = imports.ui.popupMenu;
-const ExtensionUtils = imports.misc.extensionUtils;
-const Me = ExtensionUtils.getCurrentExtension();
+import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
+import St from 'gi://St';
+import Clutter from 'gi://Clutter';
 
-const PrayTimes = Me.imports.PrayTimes;
-const HijriCalendarKuwaiti = Me.imports.HijriCalendarKuwaiti;
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-const Sholat = GObject.registerClass(
-class Sholat extends PanelMenu.Button {
+import {PrayTimes} from './PrayTimes.js';
+import {KuwaitiCalendar} from './HijriCalendarKuwaiti.js';
 
-    _init () {
-        super._init(0.5, "Sholat");
-        this.indicatorText = new St.Label({
-            text: _("Sholat"),
-            y_align: Clutter.ActorAlign.CENTER
+// Konfigurasi
+// Default latlon Jakarta : -6.1333, 106.75
+const MY_LOCATION = [-6.1333, 106.75, 10];
+const MY_TIMEZONE = +7;
+const TIME_FORMAT = '24h';
+const PRAYER_METHOD = 'Indonesia';
+
+// Penyesuaian waktu sholat (menit)
+const TUNE = {
+    fajr: 2,    // Subuh
+    dhuhr: 2,   // Zuhur
+    asr: 2,     // Asar
+    maghrib: 2, // Magrib
+    isha: 2,    // Isya
+};
+
+const DAY_NAMES = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', "Jum'at", 'Sabtu'];
+const MONTH_NAMES = ['Muharram', 'Shafar', "Rabi'ul Awwal", "Rabi'ul Akhir",
+    'Jumadil Awal', 'Jumadil Akhir', 'Rajab', "Sya'ban",
+    'Ramadhan', 'Syawal', 'Zulqaidah', 'Zulhijjah'];
+
+const TIME_NAMES = {
+    imsak: 'Imsak',
+    fajr: 'Subuh',
+    sunrise: 'Terbit',
+    dhuhr: 'Zuhur',
+    asr: 'Asar',
+    maghrib: 'Magrib',
+    isha: 'Isya',
+    midnight: 'Tengah Malam',
+};
+
+const PRAYER_IDS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+
+const SholatIndicator = GObject.registerClass(
+class SholatIndicator extends PanelMenu.Button {
+    _init() {
+        super._init(0.5, 'Sholat');
+
+        this._indicatorText = new St.Label({
+            text: 'Sholat',
+            y_align: Clutter.ActorAlign.CENTER,
         });
-        this.add_child(this.indicatorText);
+        this.add_child(this._indicatorText);
 
-        // Konfigurasi
-        // Default latlon Jakarta : -6.1333, 106.75
-        this._myLocation = [-6.1333, 106.75, 10];  
-        this._myTimezone = +7;
-        this._timeFormat= '24h';
-        this._prayerMethod='Indonesia';
+        this._prayTimes = new PrayTimes(PRAYER_METHOD);
+        this._prayTimes.tune(TUNE);
 
-        // Penyesuaian waktu sholat
-        this._subuhTune=2;
-        this._zuhurTune=2;
-        this._asarTune=2;
-        this._magribTune=2;
-        this._isyaTune=2;
-
-        this._dayNames = new Array("Ahad", "Senin", "Selasa", "Rabu", "Kamis", "Jum'at", "Sabtu");
-        this._monthNames = new Array("Muharram", "Shafar", "Rabi'ul Awwal", "Rabi'ul Akhir",
-            "Jumadil Awal", "Jumadil Akhir", "Rajab", "Sya'ban",
-            "Ramadhan", "Syawal", "Zulqaidah", "Zulhijjah");
-
-        this._timeNames = {
-            imsak: 'Imsak',
-            fajr: 'Subuh',
-            sunrise: 'Terbit',
-            dhuhr: 'Zuhur',
-            asr: 'Asar',
-            maghrib: 'Magrib',
-            isha: 'Isya',
-            midnight: 'Tengah Malam'
-        };
-
-        this._prayItems = {};
-
+        this._prayLabels = {};
         this._buildMenu();
-        this._refresh();
-    }    
 
-    _buildMenu () {
-
-        let dateMenuItem = new PopupMenu.PopupMenuItem(_(""), {
-            reactive: true, hover: false, activate: false
+        this._reloadPrayerTimes();
+        this._timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => {
+            this._reloadPrayerTimes();
+            return GLib.SOURCE_CONTINUE;
         });
-        let bin = new St.Bin({
+    }
+
+    _buildMenu() {
+        const dateMenuItem = new PopupMenu.PopupBaseMenuItem({
+            reactive: false,
+            can_focus: false,
+        });
+        this._hijriLabel = new St.Label({text: ''});
+        dateMenuItem.add_child(new St.Bin({
             x_expand: true,
             x_align: Clutter.ActorAlign.CENTER,
-        });
-
-        this._hijriLabel = new St.Label({text: 'Hijri Date'});
-        bin.add_actor(this._hijriLabel);
-        dateMenuItem.actor.add_actor(bin);
-    
+            child: this._hijriLabel,
+        }));
         this.menu.addMenuItem(dateMenuItem);
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
-        for (let prayerId in this._timeNames) {
-            let prayerName = this._timeNames[prayerId];
-            let prayMenuItem = new PopupMenu.PopupMenuItem(_(prayerName), {
-                reactive: true, hover: false, activate: false
+        for (const [prayerId, prayerName] of Object.entries(TIME_NAMES)) {
+            const prayMenuItem = new PopupMenu.PopupMenuItem(prayerName, {
+                reactive: false,
+                can_focus: false,
             });
-    
-            let bin = new St.Bin({
+            const prayLabel = new St.Label();
+            prayMenuItem.add_child(new St.Bin({
                 x_expand: true,
                 x_align: Clutter.ActorAlign.END,
-            });
-    
-            let prayLabel = new St.Label();
-            bin.add_actor(prayLabel);
-
-            prayMenuItem.actor.add_actor(bin);
+                child: prayLabel,
+            }));
             this.menu.addMenuItem(prayMenuItem);
-
-            this._prayItems[prayerId] = {
-                menuItem: prayMenuItem,
-                label: prayLabel
-            };
+            this._prayLabels[prayerId] = prayLabel;
         }
     }
 
-    _refresh () {
-        this._reloadPrayerTimes();
-        this._removeTimeout();
-        this._timeout = Mainloop.timeout_add_seconds(60, this._refresh.bind(this));
-        return true;
-    }
+    _reloadPrayerTimes() {
+        const currentDate = new Date();
+        const currentSeconds = currentDate.getHours() * 3600 +
+            currentDate.getMinutes() * 60 + currentDate.getSeconds();
 
-    _reloadPrayerTimes () {
-        let currentDate = new Date();
-        let currentSeconds = this._calculateSecondsFromDate(currentDate);
+        const timesStr = this._prayTimes.getTimes(currentDate, MY_LOCATION, MY_TIMEZONE, 'auto', TIME_FORMAT);
+        const timesFloat = this._prayTimes.getTimes(currentDate, MY_LOCATION, MY_TIMEZONE, 'auto', 'Float');
 
-        //let pt = PrayTimes.prayTimes;
-        pt.setMethod(this._prayerMethod);
-        pt.tune( {fajr: this._subuhTune, dhuhr: this._zuhurTune, asr: this._asarTune, maghrib: this._magribTune, isha: this._isyaTune} );
+        for (const prayerId in TIME_NAMES)
+            this._prayLabels[prayerId].text = timesStr[prayerId];
 
-        let timesStr = pt.getTimes(currentDate, this._myLocation, this._myTimezone, 'auto', this._timeFormat);
-        let timesFloat = pt.getTimes(currentDate, this._myLocation, this._myTimezone, 'auto', 'Float');
-
-        let nearestPrayerId;
+        const ishaSeconds = timesFloat.isha * 3600;
+        let nearestPrayerId = null;
         let minDiffMinutes = Number.MAX_VALUE;
         let isTimeForPraying = false;
-        for (let prayerId in this._timeNames) {
-            let prayerName = this._timeNames[prayerId];
-            let prayerTime = timesStr[prayerId];
 
-            this._prayItems[prayerId].label.text = prayerTime;
+        for (const prayerId of PRAYER_IDS) {
+            let prayerSeconds = timesFloat[prayerId] * 3600;
 
-            if (this._isPrayerTime(prayerId)) {
+            // Setelah Isya, Subuh berikutnya adalah besok
+            if (prayerId === 'fajr' && currentSeconds > ishaSeconds)
+                prayerSeconds += 24 * 3600;
 
-                let prayerSeconds = this._calculateSecondsFromHour(timesFloat[prayerId]);
+            const diffSeconds = prayerSeconds - currentSeconds;
+            if (diffSeconds <= 0)
+                continue;
 
-                let ishaSeconds = this._calculateSecondsFromHour(timesFloat['isha']);
-                let fajrSeconds = this._calculateSecondsFromHour(timesFloat['fajr']);
-
-                if (prayerId === 'fajr' && currentSeconds > ishaSeconds) {
-                    prayerSeconds = fajrSeconds + (24 * 60 *60);
-                }
-
-                let diffSeconds = prayerSeconds - currentSeconds;
-
-                if (diffSeconds > 0) {
-                    let diffMinutes = ~~(diffSeconds / 60);
-
-                    if (diffMinutes == 0) {
-                        isTimeForPraying = true;
-                        nearestPrayerId = prayerId;
-                        break;
-                    } else if (diffMinutes <= minDiffMinutes) {
-                        minDiffMinutes = diffMinutes;
-                        nearestPrayerId = prayerId;
-                    }
-                }
-
+            const diffMinutes = Math.floor(diffSeconds / 60);
+            if (diffMinutes === 0) {
+                isTimeForPraying = true;
+                nearestPrayerId = prayerId;
+                break;
+            } else if (diffMinutes <= minDiffMinutes) {
+                minDiffMinutes = diffMinutes;
+                nearestPrayerId = prayerId;
             }
-        };
+        }
 
-        let hijriDate = HijriCalendarKuwaiti.KuwaitiCalendar();
-        let outputIslamicDate = this._formatHijriDate(hijriDate);
-        this._hijriLabel.text = outputIslamicDate;
+        this._hijriLabel.text = this._formatHijriDate(KuwaitiCalendar());
 
+        if (nearestPrayerId === null)
+            return;
+
+        const prayerName = TIME_NAMES[nearestPrayerId];
         if (isTimeForPraying) {
-            Main.notify(_("Sudah masuk waktu sholat " + this._timeNames[nearestPrayerId]));
-            this.indicatorText.set_text(_("Sholat : " + this._timeNames[nearestPrayerId]));
-  
+            Main.notify('Waktu Sholat', `Sudah masuk waktu sholat ${prayerName}`);
+            this._indicatorText.text = `Sholat : ${prayerName}`;
         } else {
-            this.indicatorText.set_text(this._timeNames[nearestPrayerId] + '  -' + this._formatRemainingTimeFromMinutes(minDiffMinutes));
-        };
-
-    }
-
-    _calculateSecondsFromDate (date) {
-        return this._calculateSecondsFromHour(date.getHours()) + (date.getMinutes() * 60) + date.getSeconds();
-    }
-  
-    _calculateSecondsFromHour (hour) {
-        return (hour * 60 * 60);
-    }
-  
-    _isPrayerTime (prayerId) {
-        return prayerId === 'fajr' || prayerId === 'dhuhr' || prayerId === 'asr' || prayerId === 'maghrib' || prayerId === 'isha';
-    }
-  
-    _formatRemainingTimeFromMinutes (diffMinutes) {
-        // let diffMinutes = diffSeconds / (60);
-  
-        let hours = ~~(diffMinutes / 60);
-        let minutes = ~~(diffMinutes % 60);
-  
-        let hoursStr = (hours < 10 ? "0" : "") + hours;
-        let minutesStr = (minutes < 10 ? "0" : "") + minutes;
-  
-        return hoursStr + ":" + minutesStr;
-    }
-
-    _formatHijriDate (hijriDate) {
-        return this._dayNames[hijriDate[4]] + ", " + hijriDate[5] + " " + this._monthNames[hijriDate[6]] + " " + hijriDate[7] + " H";
-    }
-
-    _removeTimeout () {
-        if (this._timeout) {
-            Mainloop.source_remove(this._timeout);
-            this._timeout = null;
+            this._indicatorText.text = `${prayerName}  -${this._formatRemainingTime(minDiffMinutes)}`;
         }
     }
-    
-    stop () {
-        if (this._timeout)
-            Mainloop.source_remove(this._timeout);
-        this._timeout = undefined;
 
-        this.menu.removeAll();
+    _formatRemainingTime(diffMinutes) {
+        const hours = Math.floor(diffMinutes / 60);
+        const minutes = diffMinutes % 60;
+        return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
     }
-        
-})
 
-let pt;
-let menuSholat;
+    _formatHijriDate(hijriDate) {
+        return `${DAY_NAMES[hijriDate[4]]}, ${hijriDate[5]} ${MONTH_NAMES[hijriDate[6]]} ${hijriDate[7]} H`;
+    }
 
-function init() {
-    pt = new PrayTimes.PrayTimes();
-}
+    destroy() {
+        if (this._timeoutId) {
+            GLib.Source.remove(this._timeoutId);
+            this._timeoutId = null;
+        }
+        super.destroy();
+    }
+});
 
-function enable() {
-    menuSholat = new Sholat;
-	Main.panel.addToStatusArea('sholat-indicator', menuSholat);
-}
+export default class WaktuSholatExtension extends Extension {
+    enable() {
+        this._indicator = new SholatIndicator();
+        Main.panel.addToStatusArea(this.uuid, this._indicator);
+    }
 
-function disable() {
-    if (menuSholat) {
-        menuSholat.stop();
-        menuSholat.destroy();
-        menuSholat = null;
+    disable() {
+        this._indicator?.destroy();
+        this._indicator = null;
     }
 }

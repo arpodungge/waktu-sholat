@@ -4,11 +4,11 @@ function gmod(n, m) {
 	return ((n % m) + m) % m;
 }
 
-function KuwaitiCalendar(adjust) {
+export function KuwaitiCalendar(adjust) {
 	var today = new Date();
 	if (adjust) {
-		adjustmili = 1000 * 60 * 60 * 24 * adjust;
-		todaymili = today.getTime() + adjustmili;
+		let adjustmili = 1000 * 60 * 60 * 24 * adjust;
+		let todaymili = today.getTime() + adjustmili;
 		today = new Date(todaymili);
 	}
 	let day = today.getDate();
@@ -88,7 +88,7 @@ function KuwaitiCalendar(adjust) {
 	return myRes;
 }
 
-function writeIslamicDate(adjustment) {
+export function writeIslamicDate(adjustment) {
 	var wdNames = new Array("Ahad", "Ithnin", "Thulatha", "Arbaa", "Khams", "Jumuah", "Sabt");
 	var iMonthNames = new Array("Muharram", "Safar", "Rabi'ul Awwal", "Rabi'ul Akhir",
 		"Jumadal Ula", "Jumadal Akhira", "Rajab", "Sha'ban",

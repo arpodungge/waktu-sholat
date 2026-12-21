@@ -60,7 +60,7 @@ http://praytimes.org/calculation
 //----------------------- PrayTimes Class ------------------------
 
 
-function PrayTimes(method) {
+export function PrayTimes(method) {
 
 
 	//------------------------ Constants --------------------------
@@ -348,14 +348,14 @@ function PrayTimes(method) {
 		times = this.dayPortion(times);
 		var params  = setting;
 		
-		var imsak   = this.sunAngleTime(this.eval(params.imsak), times.imsak, 'ccw');
-		var fajr    = this.sunAngleTime(this.eval(params.fajr), times.fajr, 'ccw');
+		var imsak   = this.sunAngleTime(this.toNumber(params.imsak), times.imsak, 'ccw');
+		var fajr    = this.sunAngleTime(this.toNumber(params.fajr), times.fajr, 'ccw');
 		var sunrise = this.sunAngleTime(this.riseSetAngle(), times.sunrise, 'ccw');  
 		var dhuhr   = this.midDay(times.dhuhr);
 		var asr     = this.asrTime(this.asrFactor(params.asr), times.asr);
 		var sunset  = this.sunAngleTime(this.riseSetAngle(), times.sunset);;
-		var maghrib = this.sunAngleTime(this.eval(params.maghrib), times.maghrib);
-		var isha    = this.sunAngleTime(this.eval(params.isha), times.isha);
+		var maghrib = this.sunAngleTime(this.toNumber(params.maghrib), times.maghrib);
+		var isha    = this.sunAngleTime(this.toNumber(params.isha), times.isha);
 
 		return {
 			imsak: imsak, fajr: fajr, sunrise: sunrise, dhuhr: dhuhr, 
@@ -398,12 +398,12 @@ function PrayTimes(method) {
 			times = this.adjustHighLats(times);
 			
 		if (this.isMin(params.imsak))
-			times.imsak = times.fajr- this.eval(params.imsak)/ 60;
+			times.imsak = times.fajr- this.toNumber(params.imsak)/ 60;
 		if (this.isMin(params.maghrib))
-			times.maghrib = times.sunset+ this.eval(params.maghrib)/ 60;
+			times.maghrib = times.sunset+ this.toNumber(params.maghrib)/ 60;
 		if (this.isMin(params.isha))
-			times.isha = times.maghrib+ this.eval(params.isha)/ 60;
-		times.dhuhr += this.eval(params.dhuhr)/ 60; 
+			times.isha = times.maghrib+ this.toNumber(params.isha)/ 60;
+		times.dhuhr += this.toNumber(params.dhuhr)/ 60; 
 
 		return times;
 	},
@@ -412,7 +412,7 @@ function PrayTimes(method) {
 	// get asr shadow factor
 	asrFactor: function(asrParam) {
 		var factor = {Standard: 1, Hanafi: 2}[asrParam];
-		return factor || this.eval(asrParam);
+		return factor || this.toNumber(asrParam);
 	},
 
 
@@ -446,10 +446,10 @@ function PrayTimes(method) {
 		var params = setting;
 		var nightTime = this.timeDiff(times.sunset, times.sunrise); 
 
-		times.imsak = this.adjustHLTime(times.imsak, times.sunrise, this.eval(params.imsak), nightTime, 'ccw');
-		times.fajr  = this.adjustHLTime(times.fajr, times.sunrise, this.eval(params.fajr), nightTime, 'ccw');
-		times.isha  = this.adjustHLTime(times.isha, times.sunset, this.eval(params.isha), nightTime);
-		times.maghrib = this.adjustHLTime(times.maghrib, times.sunset, this.eval(params.maghrib), nightTime);
+		times.imsak = this.adjustHLTime(times.imsak, times.sunrise, this.toNumber(params.imsak), nightTime, 'ccw');
+		times.fajr  = this.adjustHLTime(times.fajr, times.sunrise, this.toNumber(params.fajr), nightTime, 'ccw');
+		times.isha  = this.adjustHLTime(times.isha, times.sunset, this.toNumber(params.isha), nightTime);
+		times.maghrib = this.adjustHLTime(times.maghrib, times.sunset, this.toNumber(params.maghrib), nightTime);
 		
 		return times;
 	},
@@ -518,7 +518,7 @@ function PrayTimes(method) {
 	//---------------------- Misc Functions -----------------------
 
 	// convert given string into a number
-	eval: function(str) {
+	toNumber: function(str) {
 		return 1* (str+ '').split(/[^0-9.+-]/)[0];
 	},
 
@@ -576,6 +576,6 @@ var DMath = {
 //---------------------- Init Object -----------------------
 
 
-//var prayTimes = new PrayTimes();
+
 
 
