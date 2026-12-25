@@ -26,6 +26,10 @@ const MONTH_NAMES = ['Muharram', 'Shafar', "Rabi'ul Awwal", "Rabi'ul Akhir",
 
 const PRAYER_IDS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
+// Baris menu yang hanya untuk dibaca. Bukan reactive: false, karena tema GNOME
+// membuatnya abu-abu seperti menu yang nonaktif
+const READ_ONLY_PARAMS = {activate: false, can_focus: false};
+
 const MINUTES_PER_DAY = 24 * 60;
 
 // Pemberitahuan yang terlewat (laptop tidur, layar terkunci) tetap
@@ -75,17 +79,14 @@ class SholatIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         for (const [prayerId, prayerName] of Object.entries(TIME_NAMES)) {
-            const prayMenuItem = new PopupMenu.PopupMenuItem(prayerName, {
-                reactive: false,
-                can_focus: false,
-            });
+            const prayMenuItem = new PopupMenu.PopupMenuItem(prayerName, READ_ONLY_PARAMS);
             const prayLabel = new St.Label();
             prayMenuItem.add_child(new St.Bin({
                 x_expand: true,
                 x_align: Clutter.ActorAlign.END,
                 child: prayLabel,
             }));
-            this.menu.addMenuItem(prayMenuItem);
+            this._addReadOnlyItem(prayMenuItem);
             this._prayLabels[prayerId] = prayLabel;
         }
 
@@ -94,18 +95,21 @@ class SholatIndicator extends PanelMenu.Button {
     }
 
     _addCenteredLabel() {
-        const menuItem = new PopupMenu.PopupBaseMenuItem({
-            reactive: false,
-            can_focus: false,
-        });
+        const menuItem = new PopupMenu.PopupBaseMenuItem(READ_ONLY_PARAMS);
         const label = new St.Label({text: ''});
         menuItem.add_child(new St.Bin({
             x_expand: true,
             x_align: Clutter.ActorAlign.CENTER,
             child: label,
         }));
-        this.menu.addMenuItem(menuItem);
+        this._addReadOnlyItem(menuItem);
         return label;
+    }
+
+    _addReadOnlyItem(menuItem) {
+        // Tanpa ini baris tersorot saat dilewati mouse, seolah bisa diklik
+        menuItem.track_hover = false;
+        this.menu.addMenuItem(menuItem);
     }
 
     _reloadPrayerTimes() {
