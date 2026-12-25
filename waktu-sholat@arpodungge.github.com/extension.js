@@ -12,9 +12,8 @@ import {PrayTimes} from './PrayTimes.js';
 import {KuwaitiCalendar} from './HijriCalendarKuwaiti.js';
 
 // Konfigurasi
-// Default latlon Jakarta : -6.1333, 106.75
-const MY_LOCATION = [-6.1333, 106.75, 10];
-const MY_TIMEZONE = +7;
+// Lokasi dan zona waktu dipilih di jendela pengaturan (prefs.js)
+const ELEVATION = 10; // meter
 const TIME_FORMAT = '24h';
 const PRAYER_METHOD = 'Indonesia';
 
@@ -51,11 +50,14 @@ const MINUTES_PER_DAY = 24 * 60;
 // ditampilkan selama belum lewat sekian menit
 const NOTIFY_GRACE_MINUTES = 10;
 
+const MS_PER_MINUTE = 60 * 1000;
+
 const SholatIndicator = GObject.registerClass(
 class SholatIndicator extends PanelMenu.Button {
-    _init(onPrayerTime) {
+    _init(settings, onPrayerTime) {
         super._init(0.5, 'Sholat');
 
+        this._settings = settings;
         this._onPrayerTime = onPrayerTime;
 
         this._indicatorText = new St.Label({
@@ -69,6 +71,8 @@ class SholatIndicator extends PanelMenu.Button {
 
         this._prayLabels = {};
         this._buildMenu();
+
+        this._settings.connectObject('changed::location', () => this._reloadPrayerTimes(), this);
 
         this._reloadPrayerTimes();
         this._scheduleReload();
@@ -115,11 +119,16 @@ class SholatIndicator extends PanelMenu.Button {
     }
 
     _reloadPrayerTimes() {
-        const currentDate = new Date();
-        const currentMinutes = currentDate.getHours() * 60 + currentDate.getMinutes();
+        const [latitude, longitude, timezone] = this._settings.get_value('location').deepUnpack();
+        const coordinates = [latitude, longitude, ELEVATION];
 
-        const timesStr = this._prayTimes.getTimes(currentDate, MY_LOCATION, MY_TIMEZONE, 'auto', TIME_FORMAT);
-        const timesFloat = this._prayTimes.getTimes(currentDate, MY_LOCATION, MY_TIMEZONE, 'auto', 'Float');
+        // Tanggal dan jam di lokasi terpilih (dibaca sebagai UTC), bukan jam sistem
+        const localDate = new Date(Date.now() + timezone * 60 * MS_PER_MINUTE);
+        const currentMinutes = localDate.getUTCHours() * 60 + localDate.getUTCMinutes();
+        const today = [localDate.getUTCFullYear(), localDate.getUTCMonth() + 1, localDate.getUTCDate()];
+
+        const timesStr = this._prayTimes.getTimes(today, coordinates, timezone, 0, TIME_FORMAT);
+        const timesFloat = this._prayTimes.getTimes(today, coordinates, timezone, 0, 'Float');
 
         for (const prayerId in TIME_NAMES)
             this._prayLabels[prayerId].text = timesStr[prayerId];
@@ -174,6 +183,7 @@ class SholatIndicator extends PanelMenu.Button {
     }
 
     destroy() {
+        this._settings.disconnectObject(this);
         if (this._timeoutId) {
             GLib.Source.remove(this._timeoutId);
             this._timeoutId = null;
@@ -184,7 +194,8 @@ class SholatIndicator extends PanelMenu.Button {
 
 export default class WaktuSholatExtension extends Extension {
     enable() {
-        this._indicator = new SholatIndicator(prayerId => this._notifyPrayer(prayerId));
+        this._indicator = new SholatIndicator(this.getSettings(),
+            prayerId => this._notifyPrayer(prayerId));
         Main.panel.addToStatusArea(this.uuid, this._indicator);
     }
 
@@ -194,13 +205,16 @@ export default class WaktuSholatExtension extends Extension {
     }
 
     // _lastNotified sengaja tidak dihapus di disable(): layar kunci mematikan lalu
-    // menghidupkan ekstensi, dan pemberitahuan yang sama tidak boleh berulang
+    // menghidupkan ekstensi, dan pemberitahuan yang sama tidak boleh berulang.
+    // Dibandingkan dengan waktu, bukan tanggal, karena setelah pindah lokasi
+    // sholat yang sama bisa masuk lagi pada jam yang lain
     _notifyPrayer(prayerId) {
-        const notificationKey = `${new Date().toDateString()} ${prayerId}`;
-        if (notificationKey === this._lastNotified)
+        const now = Date.now();
+        if (this._lastNotified?.prayerId === prayerId &&
+            now - this._lastNotified.time < NOTIFY_GRACE_MINUTES * MS_PER_MINUTE)
             return;
 
-        this._lastNotified = notificationKey;
+        this._lastNotified = {prayerId, time: now};
         Main.notify('Waktu Sholat', `Sudah masuk waktu sholat ${TIME_NAMES[prayerId]}`);
     }
 }

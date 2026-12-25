@@ -11,6 +11,7 @@
     "50",
     "51"
   ],
+  "settings-schema": "org.gnome.shell.extensions.waktu-sholat",
   "url": "https://github.com/arpodungge/waktu-sholat",
   "version": 3
 }

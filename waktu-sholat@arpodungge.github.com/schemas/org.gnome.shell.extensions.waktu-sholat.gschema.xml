@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.waktu-sholat" path="/org/gnome/shell/extensions/waktu-sholat/">
+    <key name="location" type="(ddd)">
+      <default>(-6.1333, 106.75, 7.0)</default>
+      <summary>Lokasi</summary>
+      <description>Lintang, bujur, dan zona waktu (selisih jam dari UTC)</description>
+    </key>
+  </schema>
+</schemalist>
