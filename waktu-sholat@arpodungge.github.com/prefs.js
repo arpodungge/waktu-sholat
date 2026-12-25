@@ -4,7 +4,7 @@ import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {CITIES} from './Cities.js';
+import {CITIES, findCityIndex} from './Cities.js';
 
 // Entri pertama di daftar kota, terpilih bila koordinat bukan milik kota mana pun
 const MANUAL_LABEL = 'Koordinat manual';
@@ -41,12 +41,10 @@ export default class WaktuSholatPreferences extends ExtensionPreferences {
 
         const showLocation = () => {
             const location = settings.get_value('location').deepUnpack();
-            const cityIndex = CITIES.findIndex(([, , ...cityLocation]) =>
-                cityLocation.every((value, i) => value === location[i]));
 
             isShowing = true;
             numberRows.forEach((row, i) => (row.value = location[i]));
-            cityRow.selected = cityIndex + 1; // 0 = MANUAL_LABEL
+            cityRow.selected = findCityIndex(location) + 1; // 0 = MANUAL_LABEL
             isShowing = false;
         };
 

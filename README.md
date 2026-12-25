@@ -29,7 +29,7 @@ gnome-extensions pack --force --extra-source=PrayTimes.js --extra-source=HijriCa
 ```
 
 **Lokasi**  
-Buka pengaturan melalui aplikasi Extensions atau `gnome-extensions prefs waktu-sholat@arpodungge.github.com`, lalu:
+Klik **Pengaturan** di menu (atau buka melalui aplikasi Extensions), lalu:
 - pilih kota/kabupaten dari daftar (bisa dicari), atau
 - isi sendiri lintang, bujur, dan zona waktu
 

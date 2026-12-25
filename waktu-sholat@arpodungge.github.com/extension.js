@@ -10,6 +10,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {PrayTimes} from './PrayTimes.js';
 import {KuwaitiCalendar} from './HijriCalendarKuwaiti.js';
+import {CITIES, findCityIndex} from './Cities.js';
 
 // Konfigurasi
 // Lokasi dan zona waktu dipilih di jendela pengaturan (prefs.js)
@@ -54,7 +55,7 @@ const MS_PER_MINUTE = 60 * 1000;
 
 const SholatIndicator = GObject.registerClass(
 class SholatIndicator extends PanelMenu.Button {
-    _init(settings, onPrayerTime) {
+    _init(settings, onPrayerTime, onOpenSettings) {
         super._init(0.5, 'Sholat');
 
         this._settings = settings;
@@ -70,7 +71,7 @@ class SholatIndicator extends PanelMenu.Button {
         this._prayTimes.tune(TUNE);
 
         this._prayLabels = {};
-        this._buildMenu();
+        this._buildMenu(onOpenSettings);
 
         this._settings.connectObject('changed::location', () => this._reloadPrayerTimes(), this);
 
@@ -88,18 +89,9 @@ class SholatIndicator extends PanelMenu.Button {
         });
     }
 
-    _buildMenu() {
-        const dateMenuItem = new PopupMenu.PopupBaseMenuItem({
-            reactive: false,
-            can_focus: false,
-        });
-        this._hijriLabel = new St.Label({text: ''});
-        dateMenuItem.add_child(new St.Bin({
-            x_expand: true,
-            x_align: Clutter.ActorAlign.CENTER,
-            child: this._hijriLabel,
-        }));
-        this.menu.addMenuItem(dateMenuItem);
+    _buildMenu(onOpenSettings) {
+        this._hijriLabel = this._addCenteredLabel();
+        this._locationLabel = this._addCenteredLabel();
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         for (const [prayerId, prayerName] of Object.entries(TIME_NAMES)) {
@@ -116,10 +108,29 @@ class SholatIndicator extends PanelMenu.Button {
             this.menu.addMenuItem(prayMenuItem);
             this._prayLabels[prayerId] = prayLabel;
         }
+
+        this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this.menu.addAction('Pengaturan', onOpenSettings, 'emblem-system-symbolic');
+    }
+
+    _addCenteredLabel() {
+        const menuItem = new PopupMenu.PopupBaseMenuItem({
+            reactive: false,
+            can_focus: false,
+        });
+        const label = new St.Label({text: ''});
+        menuItem.add_child(new St.Bin({
+            x_expand: true,
+            x_align: Clutter.ActorAlign.CENTER,
+            child: label,
+        }));
+        this.menu.addMenuItem(menuItem);
+        return label;
     }
 
     _reloadPrayerTimes() {
-        const [latitude, longitude, timezone] = this._settings.get_value('location').deepUnpack();
+        const location = this._settings.get_value('location').deepUnpack();
+        const [latitude, longitude, timezone] = location;
         const coordinates = [latitude, longitude, ELEVATION];
 
         // Tanggal dan jam di lokasi terpilih (dibaca sebagai UTC), bukan jam sistem
@@ -161,6 +172,8 @@ class SholatIndicator extends PanelMenu.Button {
         }
 
         this._hijriLabel.text = this._formatHijriDate(KuwaitiCalendar());
+        this._locationLabel.text = CITIES[findCityIndex(location)]?.[0] ??
+            `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
 
         if (nearestPrayerId === null)
             return;
@@ -195,7 +208,8 @@ class SholatIndicator extends PanelMenu.Button {
 export default class WaktuSholatExtension extends Extension {
     enable() {
         this._indicator = new SholatIndicator(this.getSettings(),
-            prayerId => this._notifyPrayer(prayerId));
+            prayerId => this._notifyPrayer(prayerId),
+            () => this.openPreferences());
         Main.panel.addToStatusArea(this.uuid, this._indicator);
     }
 

@@ -523,3 +523,9 @@ export const CITIES = [
     ['Yalimo (Kab.)', 'Papua Pegunungan', -3.759, 139.7075, 9],
     ['Yogyakarta (Kota)', 'DI Yogyakarta', -7.8, 110.375, 7],
 ];
+
+// Indeks kota yang lokasinya [lintang, bujur, zona waktu] sama persis, atau -1
+export function findCityIndex(location) {
+    return CITIES.findIndex(([, , ...cityLocation]) =>
+        cityLocation.every((value, i) => value === location[i]));
+}
