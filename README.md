@@ -8,7 +8,7 @@ Disesuaikan untuk wilayah Indonesia :
 
 **Requirement**
 
-gnome-shell versi 45, 46, 47, 48, 49, 50
+gnome-shell versi 45, 46, 47, 48, 49, 50, 51
 
 untuk gnome-shell versi 40 - 43 pakai versi 2 (commit `c6c31da`)  
 untuk gnome-shell versi 3.6 pakai yang v1.0.0

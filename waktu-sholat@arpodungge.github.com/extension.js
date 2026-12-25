@@ -45,10 +45,18 @@ const TIME_NAMES = {
 
 const PRAYER_IDS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
+const MINUTES_PER_DAY = 24 * 60;
+
+// Pemberitahuan yang terlewat (laptop tidur, layar terkunci) tetap
+// ditampilkan selama belum lewat sekian menit
+const NOTIFY_GRACE_MINUTES = 10;
+
 const SholatIndicator = GObject.registerClass(
 class SholatIndicator extends PanelMenu.Button {
-    _init() {
+    _init(onPrayerTime) {
         super._init(0.5, 'Sholat');
+
+        this._onPrayerTime = onPrayerTime;
 
         this._indicatorText = new St.Label({
             text: 'Sholat',
@@ -63,9 +71,16 @@ class SholatIndicator extends PanelMenu.Button {
         this._buildMenu();
 
         this._reloadPrayerTimes();
-        this._timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 60, () => {
+        this._scheduleReload();
+    }
+
+    // Dijadwalkan ulang setiap kali agar selalu tepat di pergantian menit
+    _scheduleReload() {
+        const delaySeconds = 60 - new Date().getSeconds();
+        this._timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, delaySeconds, () => {
+            this._scheduleReload();
             this._reloadPrayerTimes();
-            return GLib.SOURCE_CONTINUE;
+            return GLib.SOURCE_REMOVE;
         });
     }
 
@@ -101,8 +116,7 @@ class SholatIndicator extends PanelMenu.Button {
 
     _reloadPrayerTimes() {
         const currentDate = new Date();
-        const currentSeconds = currentDate.getHours() * 3600 +
-            currentDate.getMinutes() * 60 + currentDate.getSeconds();
+        const currentMinutes = currentDate.getHours() * 60 + currentDate.getMinutes();
 
         const timesStr = this._prayTimes.getTimes(currentDate, MY_LOCATION, MY_TIMEZONE, 'auto', TIME_FORMAT);
         const timesFloat = this._prayTimes.getTimes(currentDate, MY_LOCATION, MY_TIMEZONE, 'auto', 'Float');
@@ -110,28 +124,28 @@ class SholatIndicator extends PanelMenu.Button {
         for (const prayerId in TIME_NAMES)
             this._prayLabels[prayerId].text = timesStr[prayerId];
 
-        const ishaSeconds = timesFloat.isha * 3600;
         let nearestPrayerId = null;
         let minDiffMinutes = Number.MAX_VALUE;
         let isTimeForPraying = false;
 
         for (const prayerId of PRAYER_IDS) {
-            let prayerSeconds = timesFloat[prayerId] * 3600;
+            // Dibulatkan ke menit, sama dengan waktu yang tampil di menu
+            let diffMinutes = Math.round(timesFloat[prayerId] * 60) - currentMinutes;
 
-            // Setelah Isya, Subuh berikutnya adalah besok
-            if (prayerId === 'fajr' && currentSeconds > ishaSeconds)
-                prayerSeconds += 24 * 3600;
+            if (diffMinutes <= 0 && diffMinutes > -NOTIFY_GRACE_MINUTES)
+                this._onPrayerTime(prayerId);
 
-            const diffSeconds = prayerSeconds - currentSeconds;
-            if (diffSeconds <= 0)
-                continue;
-
-            const diffMinutes = Math.floor(diffSeconds / 60);
             if (diffMinutes === 0) {
                 isTimeForPraying = true;
                 nearestPrayerId = prayerId;
                 break;
-            } else if (diffMinutes <= minDiffMinutes) {
+            }
+
+            // Sudah lewat, berikutnya adalah besok
+            if (diffMinutes < 0)
+                diffMinutes += MINUTES_PER_DAY;
+
+            if (diffMinutes < minDiffMinutes) {
                 minDiffMinutes = diffMinutes;
                 nearestPrayerId = prayerId;
             }
@@ -143,12 +157,10 @@ class SholatIndicator extends PanelMenu.Button {
             return;
 
         const prayerName = TIME_NAMES[nearestPrayerId];
-        if (isTimeForPraying) {
-            Main.notify('Waktu Sholat', `Sudah masuk waktu sholat ${prayerName}`);
+        if (isTimeForPraying)
             this._indicatorText.text = `Sholat : ${prayerName}`;
-        } else {
+        else
             this._indicatorText.text = `${prayerName}  -${this._formatRemainingTime(minDiffMinutes)}`;
-        }
     }
 
     _formatRemainingTime(diffMinutes) {
@@ -172,12 +184,23 @@ class SholatIndicator extends PanelMenu.Button {
 
 export default class WaktuSholatExtension extends Extension {
     enable() {
-        this._indicator = new SholatIndicator();
+        this._indicator = new SholatIndicator(prayerId => this._notifyPrayer(prayerId));
         Main.panel.addToStatusArea(this.uuid, this._indicator);
     }
 
     disable() {
         this._indicator?.destroy();
         this._indicator = null;
+    }
+
+    // _lastNotified sengaja tidak dihapus di disable(): layar kunci mematikan lalu
+    // menghidupkan ekstensi, dan pemberitahuan yang sama tidak boleh berulang
+    _notifyPrayer(prayerId) {
+        const notificationKey = `${new Date().toDateString()} ${prayerId}`;
+        if (notificationKey === this._lastNotified)
+            return;
+
+        this._lastNotified = notificationKey;
+        Main.notify('Waktu Sholat', `Sudah masuk waktu sholat ${TIME_NAMES[prayerId]}`);
     }
 }
