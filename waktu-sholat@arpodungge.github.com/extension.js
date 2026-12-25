@@ -11,37 +11,18 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {PrayTimes} from './PrayTimes.js';
 import {KuwaitiCalendar} from './HijriCalendarKuwaiti.js';
 import {CITIES, findCityIndex} from './Cities.js';
+import {TIME_NAMES, TUNABLE_IDS} from './Times.js';
 
 // Konfigurasi
-// Lokasi dan zona waktu dipilih di jendela pengaturan (prefs.js)
+// Lokasi dan penyesuaian waktu diatur di jendela pengaturan (prefs.js)
 const ELEVATION = 10; // meter
 const TIME_FORMAT = '24h';
 const PRAYER_METHOD = 'Indonesia';
-
-// Penyesuaian waktu sholat (menit)
-const TUNE = {
-    fajr: 2,    // Subuh
-    dhuhr: 2,   // Zuhur
-    asr: 2,     // Asar
-    maghrib: 2, // Magrib
-    isha: 2,    // Isya
-};
 
 const DAY_NAMES = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', "Jum'at", 'Sabtu'];
 const MONTH_NAMES = ['Muharram', 'Shafar', "Rabi'ul Awwal", "Rabi'ul Akhir",
     'Jumadil Awal', 'Jumadil Akhir', 'Rajab', "Sya'ban",
     'Ramadhan', 'Syawal', 'Zulqaidah', 'Zulhijjah'];
-
-const TIME_NAMES = {
-    imsak: 'Imsak',
-    fajr: 'Subuh',
-    sunrise: 'Terbit',
-    dhuhr: 'Zuhur',
-    asr: 'Asar',
-    maghrib: 'Magrib',
-    isha: 'Isya',
-    midnight: 'Tengah Malam',
-};
 
 const PRAYER_IDS = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 
@@ -68,12 +49,11 @@ class SholatIndicator extends PanelMenu.Button {
         this.add_child(this._indicatorText);
 
         this._prayTimes = new PrayTimes(PRAYER_METHOD);
-        this._prayTimes.tune(TUNE);
 
         this._prayLabels = {};
         this._buildMenu(onOpenSettings);
 
-        this._settings.connectObject('changed::location', () => this._reloadPrayerTimes(), this);
+        this._settings.connectObject('changed', () => this._reloadPrayerTimes(), this);
 
         this._reloadPrayerTimes();
         this._scheduleReload();
@@ -132,6 +112,8 @@ class SholatIndicator extends PanelMenu.Button {
         const location = this._settings.get_value('location').deepUnpack();
         const [latitude, longitude, timezone] = location;
         const coordinates = [latitude, longitude, ELEVATION];
+        this._prayTimes.tune(Object.fromEntries(
+            TUNABLE_IDS.map(id => [id, this._settings.get_int(`tune-${id}`)])));
 
         // Tanggal dan jam di lokasi terpilih (dibaca sebagai UTC), bukan jam sistem
         const localDate = new Date(Date.now() + timezone * 60 * MS_PER_MINUTE);

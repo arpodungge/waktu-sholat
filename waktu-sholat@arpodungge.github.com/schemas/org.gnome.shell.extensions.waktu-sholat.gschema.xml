@@ -6,5 +6,40 @@
       <summary>Lokasi</summary>
       <description>Lintang, bujur, dan zona waktu (selisih jam dari UTC)</description>
     </key>
+    <key name="tune-imsak" type="i">
+      <range min="-30" max="30"/>
+      <default>0</default>
+      <summary>Penyesuaian Imsak (menit)</summary>
+    </key>
+    <key name="tune-fajr" type="i">
+      <range min="-30" max="30"/>
+      <default>2</default>
+      <summary>Penyesuaian Subuh (menit)</summary>
+    </key>
+    <key name="tune-sunrise" type="i">
+      <range min="-30" max="30"/>
+      <default>0</default>
+      <summary>Penyesuaian Terbit (menit)</summary>
+    </key>
+    <key name="tune-dhuhr" type="i">
+      <range min="-30" max="30"/>
+      <default>2</default>
+      <summary>Penyesuaian Zuhur (menit)</summary>
+    </key>
+    <key name="tune-asr" type="i">
+      <range min="-30" max="30"/>
+      <default>2</default>
+      <summary>Penyesuaian Asar (menit)</summary>
+    </key>
+    <key name="tune-maghrib" type="i">
+      <range min="-30" max="30"/>
+      <default>2</default>
+      <summary>Penyesuaian Magrib (menit)</summary>
+    </key>
+    <key name="tune-isha" type="i">
+      <range min="-30" max="30"/>
+      <default>2</default>
+      <summary>Penyesuaian Isya (menit)</summary>
+    </key>
   </schema>
 </schemalist>

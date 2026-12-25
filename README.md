@@ -25,7 +25,7 @@ untuk manual install sbb:
 **Membuat paket zip untuk extensions.gnome.org :**
 ```bash
 cd waktu-sholat@arpodungge.github.com
-gnome-extensions pack --force --extra-source=PrayTimes.js --extra-source=HijriCalendarKuwaiti.js --extra-source=Cities.js
+gnome-extensions pack --force --extra-source=PrayTimes.js --extra-source=HijriCalendarKuwaiti.js --extra-source=Cities.js --extra-source=Times.js
 ```
 
 **Lokasi**  
@@ -35,24 +35,18 @@ Klik **Pengaturan** di menu (atau buka melalui aplikasi Extensions), lalu:
 
 Lokasi bawaan adalah Jakarta. Waktu sholat dan hitung mundur mengikuti jam di lokasi yang dipilih.
 
+**Penyesuaian waktu**  
+Di tab **Penyesuaian** setiap waktu bisa digeser -30 sampai +30 menit, misalnya agar sama dengan jadwal masjid setempat. Bawaannya +2 menit untuk lima waktu sholat, dan 0 untuk Imsak dan Terbit.
+
 **Konfigurasi lain**  
 untuk konfigurasi lainnya silahkan edit file extension.js
 
 ```javascript
 // Konfigurasi
-// Lokasi dan zona waktu dipilih di jendela pengaturan (prefs.js)
+// Lokasi dan penyesuaian waktu diatur di jendela pengaturan (prefs.js)
 const ELEVATION = 10; // meter
 const TIME_FORMAT = '24h';
 const PRAYER_METHOD = 'Indonesia';
-
-// Penyesuaian waktu sholat (menit)
-const TUNE = {
-    fajr: 2,    // Subuh
-    dhuhr: 2,   // Zuhur
-    asr: 2,     // Asar
-    maghrib: 2, // Magrib
-    isha: 2,    // Isya
-};
 ```
 
 **Sumber data**  

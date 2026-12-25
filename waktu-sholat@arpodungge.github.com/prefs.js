@@ -1,10 +1,12 @@
 import Adw from 'gi://Adw';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {CITIES, findCityIndex} from './Cities.js';
+import {TIME_NAMES, TUNABLE_IDS} from './Times.js';
 
 // Entri pertama di daftar kota, terpilih bila koordinat bukan milik kota mana pun
 const MANUAL_LABEL = 'Koordinat manual';
@@ -12,7 +14,11 @@ const MANUAL_LABEL = 'Koordinat manual';
 export default class WaktuSholatPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
+        window.add(this._createLocationPage(settings));
+        window.add(this._createTunePage(settings));
+    }
 
+    _createLocationPage(settings) {
         const cityRow = this._createCityRow();
         const latitudeRow = this._createNumberRow('Lintang',
             'Latitude, negatif untuk lintang selatan', 90, 4, 0.01);
@@ -31,10 +37,12 @@ export default class WaktuSholatPreferences extends ExtensionPreferences {
         });
         numberRows.forEach(row => coordinateGroup.add(row));
 
-        const page = new Adw.PreferencesPage();
+        const page = new Adw.PreferencesPage({
+            title: 'Lokasi',
+            icon_name: 'mark-location-symbolic',
+        });
         page.add(cityGroup);
         page.add(coordinateGroup);
-        window.add(page);
 
         // Mencegah perubahan dari showLocation() tersimpan lagi sebagai pilihan pengguna
         let isShowing = false;
@@ -63,6 +71,26 @@ export default class WaktuSholatPreferences extends ExtensionPreferences {
 
         settings.connect('changed::location', showLocation);
         showLocation();
+        return page;
+    }
+
+    _createTunePage(settings) {
+        const group = new Adw.PreferencesGroup({
+            title: 'Penyesuaian waktu',
+            description: 'Dalam menit. Positif membuat waktu lebih lambat, negatif lebih awal.',
+        });
+        for (const id of TUNABLE_IDS) {
+            const row = this._createNumberRow(TIME_NAMES[id], '', 30, 0, 1);
+            settings.bind(`tune-${id}`, row, 'value', Gio.SettingsBindFlags.DEFAULT);
+            group.add(row);
+        }
+
+        const page = new Adw.PreferencesPage({
+            title: 'Penyesuaian',
+            icon_name: 'preferences-system-time-symbolic',
+        });
+        page.add(group);
+        return page;
     }
 
     _createCityRow() {
